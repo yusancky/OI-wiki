@@ -76,7 +76,8 @@ if __name__ == "__main__":
         # file through its own main file, example data through the code files
         # using it.
         if os.path.splitext(changed_file)[-1] in extnames:
-            changed_codes = [check_availability(changed_file)]
+            if available_file := check_availability(changed_file):
+                changed_codes.add(available_file)
         else:
             changed_codes.update(examples2code(changed_file))
 
