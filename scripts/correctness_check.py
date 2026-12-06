@@ -95,29 +95,22 @@ def correctness_check(mainfile, auxfiles, examples, summary):
     return ACCEPTED, summary
 
 
-def main():
-    mainfiles = os.environ.get("FILES_TO_TEST", "").split()
+mainfiles = os.environ.get("FILES_TO_TEST", "").split()
 
-    cnt_ac, cnt_error = 0, 0
-    summary = ""
-    for mainfile in mainfiles:
-        auxfiles, examples = derive_test_files(mainfile)
-        correctness, summary = correctness_check(mainfile, auxfiles, examples, summary)
-        cnt_ac = cnt_ac + 1 if correctness == ACCEPTED else cnt_ac
-        cnt_error = cnt_error + 1 if correctness == ERROR else cnt_error
+cnt_ac, cnt_error = 0, 0
+summary = ""
+for mainfile in mainfiles:
+    auxfiles, examples = derive_test_files(mainfile)
+    correctness, summary = correctness_check(mainfile, auxfiles, examples, summary)
+    cnt_ac = cnt_ac + 1 if correctness == ACCEPTED else cnt_ac
+    cnt_error = cnt_error + 1 if correctness == ERROR else cnt_error
 
-    with open(os.environ.get("GITHUB_STEP_SUMMARY"), "w") as f:
-        f.write(
-            f"# TOTAL {len(mainfiles)} TESTS, {cnt_ac} ACCEPTED, {cnt_error} ERROR\n\n"
-        )
-        f.write(summary)
-    print(
-        f"::group::TOTAL {len(mainfiles)} TESTS, {cnt_ac} ACCEPTED, {cnt_error} ERROR\n::endgroup::"
-    )
+with open(os.environ.get("GITHUB_STEP_SUMMARY"), "w") as f:
+    f.write(f"# TOTAL {len(mainfiles)} TESTS, {cnt_ac} ACCEPTED, {cnt_error} ERROR\n\n")
+    f.write(summary)
+print(
+    f"::group::TOTAL {len(mainfiles)} TESTS, {cnt_ac} ACCEPTED, {cnt_error} ERROR\n::endgroup::"
+)
 
-    if cnt_error:
-        exit(1)
-
-
-if __name__ == "__main__":
-    main()
+if cnt_error:
+    exit(1)
