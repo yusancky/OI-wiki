@@ -68,7 +68,7 @@ def ub_check(mainfile, auxfiles, examples):
     Check for undefined behavior.
     """
 
-    print(incolor(BLUE, f"Test for {mainfile}..."))
+    print(incolor(BLUE, f"Test for {mainfile}..."), flush=True)
 
     call_vcvars_bat = None
     if runs_on == "x86_64 Windows":
@@ -263,11 +263,15 @@ def ub_check(mainfile, auxfiles, examples):
     return_status = {}
     this_file_looks_odd = False
     for compile_command, compile_product in zip(compile_commands, compile_products):
-        printbuffer = ""  # Buffer the contents to print in the buffer
+        config_name = compile_product.split("/")[-1]
+        print(
+            "::group::" + incolor(BLUE, f"With config: {config_name}..."),
+            flush=True,
+        )
+        print(compile_command, flush=True)
+
+        printbuffer = ""  # Buffer the details to print after this config finishes
         fold_this_run = True
-        # print("::group::" + incolor(BLUE, f"With config: {compile_product.split('/')[-1]}..."))
-        # print(compile_command, end=' ')
-        printbuffer += compile_command + " "
         result = subprocess.run(compile_command, shell=True, capture_output=True)
         if result.returncode != 0:
             this_file_looks_odd = True
@@ -428,20 +432,10 @@ def ub_check(mainfile, auxfiles, examples):
             # print(status.colored(), end='; ')
             printbuffer += status.colored() + "; "
 
-        if fold_this_run:
-            print(
-                "::group::"
-                + incolor(BLUE, f"With config: {compile_product.split('/')[-1]}...")
-            )
-            print(printbuffer)
-            print("\n::endgroup::")
-        else:
-            print(
-                incolor(RED, "✘ ")
-                + incolor(BLUE, f"With config: {compile_product.split('/')[-1]}...")
-            )
-            print(printbuffer)
-            print("\n")
+        if not fold_this_run:
+            print(incolor(RED, "✘ "), end="", flush=True)
+        print(printbuffer, flush=True)
+        print("::endgroup::", flush=True)
         return_status[compile_product] = status_vector
 
     print(incolor(BLUE, f"Result for {mainfile}: "))

@@ -114,6 +114,7 @@ jobs:
           FILES_TO_TEST: ${{ needs.file-list.outputs.TEST_CPP_FILES }}
           RUNS_ON: x86_64 Ubuntu
           PYTHONIOENCODING: UTF-8
+          PYTHONUNBUFFERED: "1"
         run: python3 scripts/ub-check.py
 
   undefinedbehaviors-macos:
