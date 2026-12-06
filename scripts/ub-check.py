@@ -273,6 +273,7 @@ def ub_check(mainfile, auxfiles, examples):
         printbuffer = ""  # Buffer the details to print after this config finishes
         fold_this_run = True
         result = subprocess.run(compile_command, shell=True, capture_output=True)
+        print(f"compile exit={result.returncode}", flush=True)
         if result.returncode != 0:
             this_file_looks_odd = True
             fold_this_run = False
@@ -331,6 +332,7 @@ def ub_check(mainfile, auxfiles, examples):
                 printbuffer += (
                     f'{compile_product} < {e} > {e.replace(".in", ".out")}' + " "
                 )
+                print(f"run: {compile_product} < {e}", flush=True)
                 result = subprocess.run(
                     f"{os.path.join(os.path.curdir, compile_product)}",
                     capture_output=True,
