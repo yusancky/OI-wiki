@@ -3,8 +3,9 @@ import child_process from "child_process";
 import chalk from "chalk";
 import { HTMLElement } from "node-html-parser";
 import fetch from "node-fetch";
+import { Octokit } from "octokit";
 
-import { AuthorsCache, AuthorUserMap, fetchAuthors } from "./authors-cache.js";
+import { AUTHORS_FILE, AuthorsCache, AuthorUserMap, fetchAuthors } from "./authors-cache.js";
 import { TaskHandler, log } from "../html-postprocess.js";
 
 const execFileAsync = util.promisify(child_process.execFile);
@@ -60,8 +61,60 @@ async function readCommitsLog(sourceFilePath: string): Promise<{ commitDate: Dat
 }
 
 const GITHUB_REPO = "OI-wiki/OI-wiki";
-const AUTHORS_CACHE_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/authors-cache/authors.json`;
+const AUTHORS_CACHE_BRANCH = "authors-cache";
+const AUTHORS_CACHE_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/${AUTHORS_CACHE_BRANCH}/${AUTHORS_FILE}`;
 const AUTHORS_EXCLUDED = ["24OI-Bot", "OI-wiki"];
+const FETCH_RETRIES = 3;
+
+function isAuthorsCache(data: unknown): data is AuthorsCache {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    typeof (data as AuthorsCache).latestCommitTime === "string" &&
+    typeof (data as AuthorsCache).userMap === "object" &&
+    (data as AuthorsCache).userMap !== null
+  );
+}
+
+/**
+ * raw.githubusercontent.com occasionally returns an XML error document instead of the JSON file.
+ * Verify the response before parsing, retry transient failures, and fall back to the GitHub API.
+ */
+async function fetchAuthorsCache(): Promise<AuthorsCache> {
+  for (let attempt = 1; attempt <= FETCH_RETRIES; attempt++) {
+    try {
+      const response = await fetch(AUTHORS_CACHE_URL);
+      const body = await response.text();
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} ${response.statusText}: ${body.slice(0, 200)}`);
+      }
+      const parsed: unknown = JSON.parse(body);
+      if (!isAuthorsCache(parsed)) {
+        throw new Error("unexpected authors cache format");
+      }
+      return parsed;
+    } catch (error) {
+      log(`Failed to fetch authors cache (attempt ${attempt}/${FETCH_RETRIES}): ${error}`);
+      if (attempt < FETCH_RETRIES) {
+        await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+      }
+    }
+  }
+
+  log(`Falling back to GitHub API for ${AUTHORS_FILE}`);
+  const octokit = new Octokit({ auth: process.env.GITHUB_TOKEN });
+  const { data } = await octokit.request(`GET /repos/${GITHUB_REPO}/contents/${AUTHORS_FILE}`, {
+    ref: AUTHORS_CACHE_BRANCH
+  });
+  if (data.type !== "file" || typeof data.content !== "string") {
+    throw new Error(`Unexpected authors cache response from GitHub API: ${data.type}`);
+  }
+  const parsed: unknown = JSON.parse(Buffer.from(data.content, "base64").toString("utf-8"));
+  if (!isAuthorsCache(parsed)) {
+    throw new Error("Unexpected authors cache format from GitHub API");
+  }
+  return parsed;
+}
 
 export const taskHandler = new (class implements TaskHandler<AuthorUserMap> {
   async globalInitialize() {
@@ -71,7 +124,7 @@ export const taskHandler = new (class implements TaskHandler<AuthorUserMap> {
     });
 
     log(`Fetching authors cache from ${chalk.yellow(AUTHORS_CACHE_URL)}`);
-    const authorsCache = (await (await fetch(AUTHORS_CACHE_URL)).json()) as AuthorsCache;
+    const authorsCache = await fetchAuthorsCache();
 
     log(`Fetching authors of commits newer than: ${chalk.yellow(authorsCache.latestCommitTime)}`);
     return (await fetchAuthors(authorsCache)).userMap;
